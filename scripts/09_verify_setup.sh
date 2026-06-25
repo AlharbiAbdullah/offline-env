@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Verifies all offline environment components are installed and working.
-# Run BEFORE going offline.
+# Verifies the dev environment is installed and working.
 
 set -uo pipefail
+
+# aider/opencode/uv install into these dirs; include them so verification is
+# accurate even when run in the same shell as setup (before a new login).
+export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
 
 PASSED=0
 FAILED=0

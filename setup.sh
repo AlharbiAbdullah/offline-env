@@ -37,9 +37,11 @@ if [[ -r /etc/os-release ]] && ! grep -qi 'ubuntu' /etc/os-release; then
     read -r _
 fi
 
-# Keep sudo warm so the run does not stall waiting for a password mid-way.
+# Warm the sudo cache so the run doesn't stall mid-way asking for a password.
+# Best-effort: works on an interactive terminal, and is skipped cleanly when
+# there is no TTY (unattended runs) so 'set -e' can't abort us here.
 echo "Requesting sudo (needed for apt installs)..."
-sudo -v
+sudo -v 2>/dev/null || echo "  (sudo not pre-cached — you may be prompted during install)"
 
 step() {
     local title="$1"; local script="$2"

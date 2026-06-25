@@ -34,9 +34,16 @@ extensions=(
     "charliermarsh.ruff"
 )
 
+# Guard each install with a timeout: a transient Marketplace stall on one
+# extension must not hang the whole setup. A skipped extension can be added
+# later from the Extensions view.
 for ext in "${extensions[@]}"; do
-    echo "  $ext"
-    code --install-extension "$ext" --force 2>/dev/null || true
+    printf "  %-30s" "$ext"
+    if timeout 180 code --install-extension "$ext" --force >/dev/null 2>&1; then
+        echo "installed"
+    else
+        echo "SKIPPED (timed out/failed — add later from Extensions view)"
+    fi
 done
 
 # Copy Continue.dev config
