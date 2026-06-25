@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# Downloads Ollama models while online. Run BEFORE going offline.
+# Downloads Ollama models. Run while online.
+# (If you plan to go offline later, run this before disconnecting.)
 # Usage: ./08_pull_models.sh [default]
+#
+# Verify tags at https://ollama.com/library — adjust the list below for your
+# hardware and for whatever Qwen release is current.
 
-set -euo pipefail
+set -uo pipefail
 
 PROFILE="${1:-default}"
 
@@ -11,14 +15,13 @@ echo "=== Pulling Ollama Models (Profile: $PROFILE) ==="
 # Check Ollama is running
 if ! curl -s http://localhost:11434/api/tags &>/dev/null; then
     echo "Ollama is not running. Start it first:"
-    echo "  ollama serve"
+    echo "  ollama serve   (or: sudo systemctl start ollama)"
     exit 1
 fi
 
 case "$PROFILE" in
     default)
-        # ASUS ROG Strix G16: 32 GB RAM, RTX 4070 8 GB VRAM
-        # Qwen 3.5 only. ~34 GB disk.
+        # Reference box: 32 GB RAM, RTX 4070 8 GB VRAM. Qwen only. ~34 GB disk.
         models=(
             "qwen3.5:4b"          # Fast reasoning (3.4 GB)
             "qwen3.5:9b"          # Fast coding (6.6 GB, fits GPU)
@@ -40,12 +43,24 @@ for model in "${models[@]}"; do
 done
 echo ""
 
+failed=()
 for model in "${models[@]}"; do
     echo "Pulling $model..."
-    ollama pull "$model"
-    echo "  Done."
+    if ollama pull "$model"; then
+        echo "  Done."
+    else
+        echo "  FAILED: $model (check the tag at https://ollama.com/library)"
+        failed+=("$model")
+    fi
     echo ""
 done
 
-echo "=== Models Downloaded ==="
+echo "=== Installed Models ==="
 ollama list
+
+if [[ ${#failed[@]} -gt 0 ]]; then
+    echo ""
+    echo "Could not pull: ${failed[*]}"
+    echo "Fix the tags in this script and re-run."
+    exit 1
+fi

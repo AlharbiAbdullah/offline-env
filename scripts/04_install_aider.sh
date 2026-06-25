@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Aider CLI coding agent on Omarchy / Arch Linux.
+# Installs Aider CLI coding agent on Ubuntu (via pipx, isolated venv).
 
 set -euo pipefail
 
@@ -10,13 +10,14 @@ if ! command -v python3 &>/dev/null; then
     exit 1
 fi
 
-# Ensure pipx is available (PEP 668 externally-managed-environment)
+# Ensure pipx is available (Ubuntu 24.04 is PEP 668 externally-managed)
 if ! command -v pipx &>/dev/null; then
-    sudo pacman -S --needed --noconfirm python-pipx
+    sudo apt-get update -y
+    sudo apt-get install -y pipx
     pipx ensurepath
 fi
 
-# Install aider
+# Install aider in its own isolated environment
 pipx install aider-chat --force
 
 # Make sure ~/.local/bin is on PATH for the current session
@@ -28,7 +29,7 @@ if [[ -d "$HOME/.local/bin" ]]; then
 fi
 
 echo ""
-aider --version 2>/dev/null || echo "Restart terminal if 'aider' command not found (pipx ensurepath needs a new shell)."
+aider --version 2>/dev/null || echo "Restart terminal if 'aider' is not found (pipx ensurepath needs a new shell)."
 
 # Copy config
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -41,4 +42,4 @@ fi
 
 echo ""
 echo "Usage: cd into a project, then run:"
-echo "  aider --model ollama/qwen3.5:27b"
+echo "  aider --model ollama/qwen3.5:35b"

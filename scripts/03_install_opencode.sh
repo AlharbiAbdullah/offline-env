@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Installs OpenCode CLI coding agent on Omarchy / Arch Linux.
+# Installs OpenCode CLI coding agent on Ubuntu.
 
 set -euo pipefail
 
-echo "=== Installing OpenCode v1.3.17 ==="
+echo "=== Installing OpenCode ==="
 
 # Prerequisites
 if ! command -v curl &>/dev/null || ! command -v unzip &>/dev/null; then
-    sudo pacman -S --needed --noconfirm curl unzip
+    sudo apt-get update -y
+    sudo apt-get install -y curl unzip
 fi
 
 # Install via the official installer (distro-agnostic)

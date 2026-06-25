@@ -1,18 +1,39 @@
-# Offline Development Environment
+# Dev Environment Setup (Ubuntu)
 
-A fully offline development setup for an Omarchy / Arch Linux laptop with
-local AI coding tools. All install scripts use `pacman` and `yay`.
+Reproducible setup for a fresh **Ubuntu 24.04** box with a local AI coding
+stack. The primary path is a **clean online install** — run one script and go.
+Offline caching (for an air-gapped box later) is kept as an **optional**
+secondary path at the bottom.
+
+All install scripts use `apt` + official vendor repositories (Docker, Microsoft,
+NodeSource, Astral, Ollama).
+
+## Quick start
+
+```bash
+git clone <this-repo> && cd offline-env
+./setup.sh                 # install everything (no model download)
+# or
+./setup.sh --with-models   # also pull the Ollama models (~34 GB)
+```
+
+Then open a **new shell** (so `~/.local/bin` is on `PATH` and your `docker`
+group membership applies), and verify:
+
+```bash
+./scripts/09_verify_setup.sh
+```
 
 ## Architecture
 
 ```
 ┌─────────────────────────────────────────────────┐
-│               Omarchy Linux Laptop               │
+│                  Ubuntu Box                      │
 │                                                  │
 │  ┌──────────────┐   ┌────────────────────────┐  │
 │  │   Ollama     │   │      VS Code           │  │
 │  │ (LLM Server) │◄──│  + Continue.dev        │  │
-│  │ localhost:    │   │  (autocomplete + chat) │  │
+│  │ localhost:   │   │  (autocomplete + chat) │  │
 │  │   11434      │   └────────────────────────┘  │
 │  └──────┬───────┘                                │
 │         │            ┌────────────────────────┐  │
@@ -22,14 +43,17 @@ local AI coding tools. All install scripts use `pacman` and `yay`.
 │         └───────────►│  Aider (CLI agent)     │  │
 │                      └────────────────────────┘  │
 │                                                  │
-│  ┌──────────────┐   ┌────────────────────────┐  │
-│  │   Docker     │   │  Open WebUI            │  │
-│  │   Engine     │   │  (Chat interface)      │  │
-│  └──────────────┘   └────────────────────────┘  │
+│  ┌──────────────┐                                │
+│  │   Docker     │   Python · Node · uv · git     │
+│  │   Engine     │   ripgrep · fd · jq            │
+│  └──────────────┘                                │
 └─────────────────────────────────────────────────┘
 ```
 
-## Hardware
+## Reference hardware
+
+The model choices below assume roughly this machine — adjust the model list in
+`scripts/08_pull_models.sh` for your actual RAM/VRAM.
 
 | Component | Spec |
 |-----------|------|
@@ -38,9 +62,9 @@ local AI coding tools. All install scripts use `pacman` and `yay`.
 | RAM       | 32 GB |
 | GPU       | NVIDIA RTX 4070 (8 GB VRAM) |
 | Storage   | 1 TB |
-| OS        | Omarchy (Arch Linux) |
+| OS        | Ubuntu 24.04 LTS |
 
-## Models (Qwen 3.5 family only)
+## Models (Qwen family)
 
 | Model | Size | Role | Speed |
 |-------|------|------|-------|
@@ -49,168 +73,114 @@ local AI coding tools. All install scripts use `pacman` and `yay`.
 | qwen3.5:35b | 24 GB | Best coding + reasoning | Slow (mostly CPU) |
 | nomic-embed-text | 274 MB | Embeddings for search/RAG | Instant |
 
-Total disk: ~34 GB. No accounts required. All inference runs locally via Ollama.
+Total disk: ~34 GB. No accounts required — all inference runs locally via Ollama.
+Verify tags at <https://ollama.com/library> before pulling; adjust the list in
+`scripts/08_pull_models.sh` for your hardware.
 
-## Components
+## What gets installed
 
-### 1. Ollama (LLM Runtime)
-Local model inference server. Runs models on your hardware.
-- Install: `sudo pacman -S ollama-cuda` (or plain `ollama` without NVIDIA)
-- See: `scripts/01_install_ollama.sh`
+| # | Component | Script | How |
+|---|-----------|--------|-----|
+| 7 | Dev tools — Python 3.12, Node LTS, uv, git, ripgrep, fd, jq | `scripts/07_install_devtools.sh` | apt + NodeSource + Astral |
+| 1 | Ollama (LLM runtime) | `scripts/01_install_ollama.sh` | official `install.sh` |
+| 5 | Docker Engine + Compose | `scripts/05_install_docker.sh` | official Docker apt repo |
+| 2 | VS Code + Continue.dev | `scripts/02_install_vscode.sh` | Microsoft apt repo |
+| 3 | OpenCode (CLI agent) | `scripts/03_install_opencode.sh` | official installer |
+| 4 | Aider (CLI agent) | `scripts/04_install_aider.sh` | pipx |
 
-### 2. VS Code + Continue.dev (IDE)
-Code editor with AI autocomplete and chat.
-- See: `scripts/02_install_vscode.sh`
-- Config: `configs/continue/config.json`
+Configs live in `configs/` and are copied into place by the scripts:
+`continue/config.json`, `opencode/opencode.json`, `aider/.aider.conf.yml` — all
+point at Ollama on `localhost:11434`.
 
-### 3. OpenCode (CLI Coding Agent)
-Terminal-based AI coding assistant.
-- See: `scripts/03_install_opencode.sh`
-- Config: `configs/opencode/opencode.json`
-
-### 4. Aider (CLI Coding Agent)
-Battle-tested CLI coding agent with deep git integration.
-- See: `scripts/04_install_aider.sh`
-
-### 5. Docker Engine
-Container runtime for development services.
-- See: `scripts/05_install_docker.sh`
-
-### 6. Dev Tools (Languages, Package Managers)
-Python, Node.js LTS, Git, uv, ripgrep, fd, jq — all via `pacman`.
-- See: `scripts/07_install_devtools.sh`
-
-## Setup Order
-
-### Phase 1: Install (while online)
+## Manual / step-by-step (instead of `setup.sh`)
 
 ```bash
-./scripts/07_install_devtools.sh    # Python, Node, Git, uv first
+./scripts/07_install_devtools.sh    # Python, Node, git, uv first
 ./scripts/01_install_ollama.sh
+./scripts/05_install_docker.sh
 ./scripts/02_install_vscode.sh
 ./scripts/03_install_opencode.sh
 ./scripts/04_install_aider.sh
-./scripts/05_install_docker.sh
+./scripts/08_pull_models.sh         # download the LLMs (~34 GB)
+./scripts/09_verify_setup.sh        # check everything
 ```
 
-Notes:
-- VS Code is installed via the AUR package `visual-studio-code-bin` using the
-  `yay` helper that ships with Omarchy. If `yay` is missing, the script falls
-  back to the `code` (OSS) package from the `extra` repo — that build cannot
-  install Microsoft-marketplace extensions.
-- `ollama` prefers `ollama-cuda` when an NVIDIA GPU is detected; the systemd
-  unit is enabled automatically.
-- `pipx` is installed via `pacman` as `python-pipx`.
-- After the scripts run, open a new shell (or `source ~/.bashrc`) so
-  `~/.local/bin` is on `PATH` — that's where `pipx` puts `aider` and the
-  OpenCode installer puts `opencode`.
+## GPU (optional but recommended)
 
-### Phase 2: Cache everything (while online)
+For GPU acceleration with the NVIDIA card, install the driver before Ollama:
 
 ```bash
-# Pull LLM models
-./scripts/08_pull_models.sh
-
-# Cache Docker images as .tar files
-./scripts/10_cache_docker_images.sh
-
-# Cache Python packages as .whl files
-# Edit requirements_offline.txt first to add your project's packages
-./scripts/12_cache_python_packages.sh
+sudo ubuntu-drivers install         # auto-pick the right driver, then reboot
+# or: sudo apt-get install -y nvidia-driver-550
 ```
 
-### Phase 3: Verify
+Ollama's installer pulls the CUDA runtime but not the kernel driver. Without a
+driver, everything still works on CPU (the 35B model just runs slowly).
+
+## Notes
+
+- VS Code comes from Microsoft's apt repo, so Marketplace extensions work.
+- `aider` and `opencode` install into `~/.local/bin` — open a new shell (or
+  `source ~/.bashrc`) after setup so they are on `PATH`.
+- Docker adds you to the `docker` group; log out/in or run `newgrp docker`.
+
+---
+
+## Optional: offline / air-gap prep
+
+Only needed if this box will **lose internet later** (air-gapped). Skip
+entirely for a normal connected dev box. Pre-cache dependencies while online,
+then install them with no network.
+
+### Cache while online
 
 ```bash
-./scripts/09_verify_setup.sh
+./scripts/10_cache_docker_images.sh    # docker save → docker_cache/*.tar
+# edit requirements_offline.txt first:
+./scripts/12_cache_python_packages.sh  # pip download → python_cache/*.whl
 ```
 
-### On the Offline Laptop (if transferring via USB)
+### Install from cache (no internet)
 
 ```bash
-# Load Docker images from .tar files
-./scripts/11_load_docker_images.sh
-
-# Install Python packages from local .whl cache
-./scripts/13_install_from_cache.sh
+./scripts/11_load_docker_images.sh     # docker load
+./scripts/13_install_from_cache.sh     # pip install --no-index
 ```
 
-## Offline Dependency Strategy
-
-### Problem
-pip, npm, and docker all need internet by default.
-
-### Solution: Pre-cache on an online machine, transfer via USB.
+### Strategy
 
 | Tool | Online (cache) | Offline (install) |
 |------|---------------|-------------------|
 | Python | `pip download` into `python_cache/` | `pip install --no-index --find-links=python_cache/` |
 | Docker | `docker save` into `docker_cache/` | `docker load` from `.tar` files |
-| Node | `npm pack` or copy `node_modules/` | `npm install --offline` |
-| Ollama | `ollama pull` (stored in ~/.ollama) | Already local, just works |
+| Ollama | `ollama pull` (stored in `~/.ollama`) | Already local, just works |
 
-### Adding new packages later
-1. Edit `requirements_offline.txt` on an online machine
-2. Re-run `./scripts/12_cache_python_packages.sh`
-3. Copy the new `.whl` files to the offline laptop
-4. Run `./scripts/13_install_from_cache.sh`
+### USB supply chain (feeding an air-gapped box)
 
-## USB Supply Chain (Adding Things After Going Offline)
-
-The air-gapped laptop never goes online. All updates come via USB from any online machine.
-
-```
-┌──────────────┐      USB Drive      ┌──────────────────┐
-│ Online       │  ──────────────►    │ Air-Gapped       │
-│ Machine      │   offline_env/      │ Laptop           │
-│ (any laptop, │   ├── python/       │ (sensitive data, │
-│  cafe wifi,  │   ├── ollama/       │  never online)   │
-│  phone)      │   ├── docker/       │                  │
-│              │   └── vscode/       │                  │
-└──────────────┘                     └──────────────────┘
-  usb_prepare.sh                       usb_install.sh
-```
-
-### On the online machine (prepare USB):
+Add things from **any** online machine via USB. The air-gapped box never goes online.
 
 ```bash
-# Need a Python library
-./usb_prepare.sh /media/usb python requests httpx sqlalchemy
+# On any online machine — prepare the USB:
+./scripts/usb_prepare.sh /media/usb python requests httpx sqlalchemy
+./scripts/usb_prepare.sh /media/usb ollama qwen3.5:9b
+./scripts/usb_prepare.sh /media/usb docker postgres:16-alpine
+./scripts/usb_prepare.sh /media/usb vscode ms-python.python
 
-# Need a new Ollama model
-./usb_prepare.sh /media/usb ollama qwen3-coder:30b
-
-# Need a Docker image
-./usb_prepare.sh /media/usb docker postgres:16-alpine
-
-# Need a VS Code extension
-./usb_prepare.sh /media/usb vscode ms-python.python
+# On the air-gapped box — install from the USB:
+./scripts/usb_install.sh /media/usb all
 ```
 
-### On the air-gapped laptop (install from USB):
+Notes:
+- The online machine does not need to be yours — any computer with internet works.
+- Ollama / Docker must be installed on the online machine to pull models / images.
+- Python wheels are platform-specific (Linux x86_64).
 
-```bash
-# Install everything on the USB
-./usb_install.sh /media/usb all
+### Pre-flight checklist (before disconnecting)
 
-# Or install specific types
-./usb_install.sh /media/usb python
-./usb_install.sh /media/usb ollama
-./usb_install.sh /media/usb docker
-```
-
-### Notes
-- The online machine does NOT need to be your machine. Any computer with internet works.
-- Ollama must be installed on the online machine to pull models.
-- Docker must be installed on the online machine to pull images.
-- Python packages are downloaded as wheels. Platform-specific for Linux x86_64.
-
-## Pre-Flight Checklist (Before Going Offline)
-
-- [ ] All tools installed (09_verify_setup passes)
+- [ ] `./scripts/09_verify_setup.sh` passes
 - [ ] Ollama models downloaded
 - [ ] VS Code extensions installed
 - [ ] Python packages cached in `python_cache/`
 - [ ] Docker images cached in `docker_cache/`
 - [ ] Git repos cloned
-- [ ] Project-specific dependencies tested offline
+- [ ] Project dependencies tested offline

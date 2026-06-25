@@ -1,58 +1,53 @@
 #!/usr/bin/env bash
-# Installs core development tools on Omarchy / Arch Linux.
+# Installs core development tools on Ubuntu 24.04 (apt + official vendor installers).
 
 set -euo pipefail
 
 echo "=== Installing Dev Tools ==="
 
-# Refresh package DB (no full system upgrade — keep Omarchy base intact)
-sudo pacman -Sy --noconfirm
+# Refresh package lists
+sudo apt-get update -y
 
 echo "Installing build essentials..."
-sudo pacman -S --needed --noconfirm base-devel curl wget git unzip
+sudo apt-get install -y build-essential curl wget git unzip ca-certificates gnupg
 
 echo ""
 echo "Git: $(git --version)"
 
-# Python (Arch ships the latest stable)
-if ! command -v python3 &>/dev/null; then
-    echo "Installing Python..."
-    sudo pacman -S --needed --noconfirm python python-pip python-pipx
-else
-    echo "Python already installed."
-    sudo pacman -S --needed --noconfirm python-pip python-pipx
-fi
+# Python (Ubuntu 24.04 ships Python 3.12)
+echo "Installing Python + tooling..."
+sudo apt-get install -y python3 python3-pip python3-venv pipx
 python3 --version
+pipx ensurepath >/dev/null 2>&1 || true
 
-# Node.js LTS
+# Node.js LTS via the official NodeSource repo (Ubuntu's apt build lags far behind)
 if ! command -v node &>/dev/null; then
-    echo "Installing Node.js LTS..."
-    sudo pacman -S --needed --noconfirm nodejs-lts-jod npm 2>/dev/null \
-        || sudo pacman -S --needed --noconfirm nodejs npm
+    echo "Installing Node.js LTS (NodeSource)..."
+    curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
+    sudo apt-get install -y nodejs
 else
     echo "Node.js already installed."
 fi
 node --version
 
-# uv (Astral)
+# uv (Astral) — official standalone installer, lands in ~/.local/bin
 if ! command -v uv &>/dev/null; then
     echo "Installing uv..."
-    sudo pacman -S --needed --noconfirm uv 2>/dev/null || {
-        # Fallback to upstream tarball if not in repos
-        UV_VERSION=0.5.11
-        wget -q "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" -O /tmp/uv.tar.gz
-        tar -xzf /tmp/uv.tar.gz -C /tmp
-        sudo install -m 0755 /tmp/uv-x86_64-unknown-linux-gnu/uv /usr/local/bin/uv
-        sudo install -m 0755 /tmp/uv-x86_64-unknown-linux-gnu/uvx /usr/local/bin/uvx
-        rm -rf /tmp/uv.tar.gz /tmp/uv-x86_64-unknown-linux-gnu
-    }
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    export PATH="$HOME/.local/bin:$PATH"
 else
     echo "uv already installed."
 fi
-uv --version
+uv --version || echo "uv installed — open a new shell to pick it up on PATH."
 
 # ripgrep, fd, jq
-sudo pacman -S --needed --noconfirm ripgrep fd jq
+sudo apt-get install -y ripgrep fd-find jq
+
+# Debian/Ubuntu ship fd as 'fdfind' to dodge a name clash. Expose it as 'fd'.
+if ! command -v fd &>/dev/null && command -v fdfind &>/dev/null; then
+    mkdir -p "$HOME/.local/bin"
+    ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"
+fi
 
 echo ""
 echo "Dev tools installed."
