@@ -124,6 +124,36 @@ driver, everything still works on CPU (the 35B model just runs slowly).
   `source ~/.bashrc`) after setup so they are on `PATH`.
 - Docker adds you to the `docker` group; log out/in or run `newgrp docker`.
 
+## Troubleshooting
+
+**`apt-get update` fails with `Hash Sum mismatch`** (often on a
+`*-updates/universe` index). This is a transient Ubuntu mirror mid-sync — the
+`Release` file points at an index hash the mirror is still serving stale. It is
+not a problem with these scripts. Fixes, in order:
+
+```bash
+# 1. Just retry — it usually clears within minutes:
+sudo apt-get update
+
+# 2. If it persists, clear the cache and retry:
+sudo rm -rf /var/lib/apt/lists/* && sudo apt-get clean && sudo apt-get update
+
+# 3. Still stuck? Bypass by-hash fetching (pulls the canonical index path):
+sudo apt-get update -o Acquire::By-Hash=no
+```
+
+To make every apt call in the run skip by-hash (e.g. before `./setup.sh`):
+
+```bash
+echo 'Acquire::By-Hash "no";' | sudo tee /etc/apt/apt.conf.d/99no-by-hash
+```
+
+Remove that file once the mirror recovers — by-hash is the safer default.
+
+**A VS Code extension was skipped** (`SKIPPED` in the install output) — a
+transient Marketplace stall tripped the per-extension timeout. Re-run
+`./scripts/02_install_vscode.sh`; it is idempotent and will pick up the rest.
+
 ---
 
 ## Optional: offline / air-gap prep
